@@ -2092,7 +2092,7 @@ const overlay = require('./overlay')({
     sounds: prefs.sounds !== false, shelfTurns: prefs.shelfTurns !== false, largeText: prefs.largeText || 0,
     highContrast: !!prefs.highContrast, strongFocus: !!prefs.strongFocus, showNames: !!prefs.showNames,
     columns: prefs.columns || 6, holdMs: prefs.holdMs || 0, slowRepeat: !!prefs.slowRepeat,
-    pointerSpeed: prefs.pointerSpeed || 0, pointerOff: !!prefs.pointerOff, hideHints: !!prefs.hideHints,
+    pointerSpeed: prefs.pointerSpeed || 0, pointerOff: !!prefs.pointerOff, hideHints: true,
     spoken: spokenEnabled({ prefs }), accessibilityPreset: prefs.accessibilityPreset || 'standard'
   }),
   luna,

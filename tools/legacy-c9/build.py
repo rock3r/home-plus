@@ -181,7 +181,7 @@ def make_tar_gz(data_dir: str, out_path: str) -> None:
                         tf.addfile(ti, f)
 
 
-def build(ipk: str, ca: str, out: str) -> None:
+def build(ipk: str, ca: str, out: str, native: str | None = None) -> None:
     babel = ensure_babel()
     with tempfile.TemporaryDirectory(prefix="homeplus-c9-") as work:
         members = read_ar(ipk)
@@ -198,6 +198,17 @@ def build(ipk: str, ca: str, out: str) -> None:
         svc = os.path.join(data_dir, SERVICE_REL)
         if not os.path.isdir(svc):
             raise SystemExit(f"service directory not found in IPK: {SERVICE_REL}")
+        if native:
+            app_dir = os.path.join(data_dir, "usr/palm/applications/com.github.pbalazaar.homeplus")
+            shutil.copyfile(native, os.path.join(app_dir, "homeplus"))
+            os.chmod(os.path.join(app_dir, "homeplus"), 0o755)
+            print(f"native launcher: {native}")
+        # Use this fork's service sources (webOS 4/Node 0.12 compatibility tweaks), then transpile.
+        repo_svc = os.path.join(ROOT, "service")
+        for name in sorted(os.listdir(repo_svc)):
+            if name.endswith(".js"):
+                shutil.copyfile(os.path.join(repo_svc, name), os.path.join(svc, name))
+                os.chmod(os.path.join(svc, name), 0o644)
         es5 = os.path.join(work, "es5")
         os.makedirs(es5)
         cfg = os.path.join(HERE, "babel.config.json")
@@ -245,6 +256,7 @@ def main() -> None:
     ap.add_argument("--ipk", help="use this upstream IPK instead of downloading v0.30.0")
     ap.add_argument("--ca", help="use this PEM CA bundle instead of the pinned one")
     ap.add_argument("--out", default=os.path.join(ROOT, "build", "legacy-c9", OUT_NAME))
+    ap.add_argument("--native", help="patched native launcher binary (default: native/build/webos/homeplus if built)")
     args = ap.parse_args()
     os.makedirs(CACHE, exist_ok=True)
     if args.ipk:
@@ -255,7 +267,12 @@ def main() -> None:
         ca = os.path.abspath(args.ca)
     else:
         ca = fetch(CA_URL, os.path.join(CACHE, "cacert.pem"), CA_SHA256)
-    build(ipk, ca, os.path.abspath(args.out))
+    native = os.path.abspath(args.native) if args.native else None
+    if not native:
+        candidate = os.path.join(ROOT, "native", "build", "webos", "homeplus")
+        if os.path.isfile(candidate):
+            native = candidate
+    build(ipk, ca, os.path.abspath(args.out), native)
 
 
 if __name__ == "__main__":

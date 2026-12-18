@@ -26,6 +26,12 @@ Source changes (small and upstream-safe):
 
 Build-time additions:
 
+- `native/src/sound.c` — keep SDL's audio device open and pause/clear it on `snd_suspend()` instead of
+  closing it. webOS 4's SDL 2.0.5 crashes in `SDL_OpenAudioDevice` when the device is opened again after
+  `SDL_CloseAudioDevice` (the Home+ native crash reported in `librdx`, fixed in this fork's launcher build).
+- `native/src/access.c`, `service/service.js` — remove the on-screen action hints (`OK opens…`,
+  `Hold for options`, etc.) and the "On-screen tips" toggle; hints are forced off in both the launcher
+  and the overlay QML state. Settings descriptions remain.
 - `tools/legacy-c9/polyfills.js` — Node 0.12 shims loaded before the service starts:
   `Object.assign/entries`, `Array.from/find/findIndex/includes/fill`, string helpers,
   `Buffer.from/alloc/allocUnsafe`, a `Buffer` iterator, `Buffer.prototype.equals`, a `latin1` →
@@ -45,13 +51,24 @@ The IPK's native launcher and QML are untouched.
 
 Prerequisites: Node.js/npm (for Babel; Node 20+ works), Python 3, network access for the first run.
 
+1. Build the native launcher from this fork (Docker, or the webOS SDK):
+
+```sh
+tools/docker-build.sh
+# builds native/build/webos/homeplus and dist/com.github.pbalazaar.homeplus_0.30.0_all.ipk
+```
+
+2. Repackage it with the Node 0.12 service build:
+
 ```sh
 python3 tools/legacy-c9/build.py
 # -> build/legacy-c9/homeplus-0.30.0-c9-patched.ipk
 ```
 
-The script caches the upstream IPK and CA bundle under `.cache/legacy-c9/` and runs `npm ci` in
-`tools/legacy-c9/`. Override inputs with `--ipk PATH`, `--ca PATH`, or `--out PATH` if needed.
+If `native/build/webos/homeplus` exists it is used automatically; otherwise the upstream release's
+launcher is used (`--native PATH` overrides it). The script caches the upstream IPK and CA bundle under
+`.cache/legacy-c9/` and runs `npm ci` in `tools/legacy-c9/`. Override inputs with `--ipk PATH`, `--ca PATH`,
+or `--out PATH` if needed.
 
 The CA bundle is pinned to `https://curl.se/ca/cacert.pem` by SHA-256 in `build.py`. Refresh the
 pin (`CA_SHA256`) when updating it; the bundle contains the Mozilla CA root store and is not

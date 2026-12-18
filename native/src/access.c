@@ -9,7 +9,7 @@ static const char *const names[] = { TN("Standard"), TN("Easy to Read"), TN("Cal
 
 const char *preset_name(int i) { return T(names[i >= 0 && i <= 4 ? i : 0]); }
 
-enum { SIZE, CONTRAST, OPAQUE, NAMES, COUNT, FOCUS, MOTION, ROTATION, HOLD, REPEAT, SPEED, POINTER, SOUND, SPEECH, HINTS };
+enum { SIZE, CONTRAST, OPAQUE, NAMES, COUNT, FOCUS, MOTION, ROTATION, HOLD, REPEAT, SPEED, POINTER, SOUND, SPEECH };
 
 static int yes(cJSON *o, const char *key) { return cJSON_IsTrue(cJSON_GetObjectItem(o, key)); }
 
@@ -36,7 +36,7 @@ void access_read(cJSON *o)
     S.slow_repeat = yes(o, "slowRepeat");
     S.pointer_speed = speed == -1 || speed == 1 ? speed : 0;
     S.pointer_off = yes(o, "pointerOff");
-    S.hide_hints = yes(o, "hideHints");
+    S.hide_hints = 1; /* fork: no on-screen action hints / tips */
     S.spoken = yes(o, "spoken");
     S.preset = 0;
     for (int i = 1; i <= 4; i++) if (!strcmp(keys[i], jstr(o, "accessibilityPreset"))) S.preset = i;
@@ -87,7 +87,6 @@ void access_page(int page, int index)
         sheet_body(T("Spoken guidance uses the TV’s Audio Guidance setting."));
         toggle(T("Focus sounds"), !S.sounds_off, SOUND);
         toggle(T("Spoken guidance"), S.spoken, SPEECH);
-        toggle(T("On-screen tips"), !S.hide_hints, HINTS);
         break;
     }
     if (index >= 0 && index < S.sheet.n) S.sheet.index = index;
@@ -125,7 +124,6 @@ void access_change(Action act, int arg, int dir)
         cJSON_AddNumberToObject(o, "holdMs", nav ? 1000 : LONG_PRESS_MS);
         cJSON_AddNumberToObject(o, "pointerSpeed", nav ? -1 : 0);
         cJSON_AddBoolToObject(o, "pointerOff", 0);
-        cJSON_AddBoolToObject(o, "hideHints", 0);
     } else switch (arg) {
     case SIZE: cJSON_AddNumberToObject(o, "largeText", (S.large_text + (back ? 2 : 1)) % 3); break;
     case COUNT: cJSON_AddNumberToObject(o, "columns", back ? (COLS == 6 ? 4 : COLS + 1) : (COLS == 4 ? 6 : COLS - 1)); break;
@@ -149,7 +147,6 @@ void access_change(Action act, int arg, int dir)
     case POINTER: cJSON_AddBoolToObject(o, "pointerOff", !S.pointer_off); break;
     case SOUND: cJSON_AddBoolToObject(o, "sounds", S.sounds_off); break;
     case SPEECH: cJSON_AddBoolToObject(o, "spoken", !S.spoken); break;
-    case HINTS: cJSON_AddBoolToObject(o, "hideHints", !S.hide_hints); break;
     default: cJSON_Delete(o); return;
     }
     save(o);

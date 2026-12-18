@@ -188,8 +188,10 @@ void snd_play(int which, float x)
         A.dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
         if (!A.dev) return;
         A.qlen = 0;
-        SDL_PauseAudioDevice(A.dev, 0);
     }
+    /* webOS 4's SDL 2.0.5 crashes in SDL_OpenAudioDevice when the device is opened again after
+     * SDL_CloseAudioDevice. Keep it open and only pause it while hidden/idle. */
+    SDL_PauseAudioDevice(A.dev, 0);
     /* Mixed into what is still to be heard, so a tick doesn't cut an OK short.
      * The queue only ever holds the tail of what was queued last: the device
      * pulls from its front, and nothing pulls while it's locked. */
@@ -215,8 +217,8 @@ void snd_idle(void)
 void snd_suspend(void)
 {
     if (!A.dev) return;
-    SDL_CloseAudioDevice(A.dev);
-    A.dev = 0;
+    SDL_PauseAudioDevice(A.dev, 1);
+    SDL_ClearQueuedAudio(A.dev);
     A.qlen = 0;
 }
 
