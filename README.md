@@ -4,6 +4,8 @@
 
 # Home+
 
+> **webOS 4 fork (`webos4` branch):** This fork carries a patched Home+ 0.30.0 build for webOS 4 TVs on Node 0.12, with all changes isolated in `tools/legacy-c9/` and two small service tweaks. See [tools/legacy-c9/README.md](tools/legacy-c9/README.md). Upstream Home+ requires webOS 5 or newer.
+
 [![Latest release](https://img.shields.io/github/v/release/pbalazaar/home-plus)](https://github.com/pbalazaar/home-plus/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/pbalazaar/home-plus/ci.yml?branch=main&label=CI)](https://github.com/pbalazaar/home-plus/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/pbalazaar/home-plus)](LICENSE)

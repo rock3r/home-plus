@@ -4,3 +4,6 @@ service/data/
 native/build/
 .claude/
 .idea
+
+.cache/
+tools/legacy-c9/node_modules/

@@ -7,6 +7,7 @@
  * terminal setup (Trakt, Stremio, Home button) and the boot script.
  */
 'use strict';
+const LEGACY_NODE = Number(process.versions.node.split('.')[0]) < 4; /* Node 0.12 on webOS 4: its HTTP client emits 'aborted' on normal Connection: close */
 
 const fs = require('fs');
 const path = require('path');
@@ -1305,7 +1306,7 @@ function keepImage(up, file) {
     out.once('close', () => fs.unlink(part, () => {})); /* (once closed: it may still have been opening) */
   };
   up.on('end', () => { ended = true; });
-  up.on('aborted', drop);
+  if (!LEGACY_NODE) up.on('aborted', drop);
   up.on('error', drop);
   up.on('close', () => { if (!ended) drop(); });
   out.on('error', drop);
@@ -1399,7 +1400,7 @@ function fetchRemote(url, res, depth, file, started, tryFallback) {
     up.on('data', (c) => { if ((got += c.length) > IMAGE_MAX_BYTES) up.destroy(); }); /* too big after all: not kept */
     // Node 12 can emit 'end' after 'aborted', before 'close': stop the pipe before that end
     // can finish a partial image as a whole response (or leave its socket open for another one).
-    up.on('aborted', () => res.destroy());
+    if (!LEGACY_NODE) up.on('aborted', () => res.destroy());
     up.on('end', () => { ended = true; });
     up.on('close', () => { if (!ended || up.complete === false) res.destroy(); }); /* cut short: so is the launcher's */
     // The launcher hung up (it dropped the picture: the Top Shelf moved on): it still comes into the cache, there

@@ -1,0 +1,14 @@
+{
+  "name": "home-plus-legacy-c9",
+  "version": "0.30.0",
+  "private": true,
+  "description": "Build tooling that repackages Home+ for webOS 4 / Node 0.12",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@babel/cli": "^8.1.8",
+    "@babel/core": "^8.1.8",
+    "@babel/preset-env": "^8.1.5",
+    "regenerator-runtime": "^0.14.1"
+  }
+}

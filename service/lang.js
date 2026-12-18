@@ -16,7 +16,7 @@ const MAX_TEXT = 2000; /* bytes */
 const MAX_SPECS = 8;
 const TAG = /^[A-Za-z]{2}(?:[A-Za-z0-9-]{0,12}[A-Za-z0-9])?$/; /* "de", "pt-BR", "zh-Hans": a file's name, and no path */
 /* One conversion: a number ("%2$s") or none, what stands before the conversion, kept as written, and it. */
-const SPEC = /%(?:(\d+)\$)?([-+ #0-9.hlzjtL]{0,10})([diouxXeEfgGcs])/y;
+const SPEC = /%(?:(\d+)\$)?([-+ #0-9.hlzjtL]{0,10})([diouxXeEfgGcs])/;
 const FILL = /%%|%(?:(\d+)\$)?[sd]/g;
 
 const TMDB = /^[a-z]{2}-[A-Z]{2}$/; /* the tag TMDB is asked in: a language and a country */
@@ -31,8 +31,7 @@ function specs(text) {
   const list = [];
   for (let i = text.indexOf('%'); i >= 0; i = text.indexOf('%', i)) {
     if (text[i + 1] === '%') { i += 2; continue; }
-    SPEC.lastIndex = i;
-    const m = SPEC.exec(text);
+    const m = SPEC.exec(text.slice(i));
     if (!m || list.length === MAX_SPECS) return null;
     list.push({ numbered: m[1] !== undefined, num: m[1] === undefined ? 0 : Math.min(parseInt(m[1], 10), MAX_SPECS + 1), spec: m[2] + m[3] });
     i += m[0].length;
