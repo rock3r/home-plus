@@ -29,6 +29,10 @@ Build-time additions:
 - `native/src/sound.c` — keep SDL's audio device open and pause/clear it on `snd_suspend()` instead of
   closing it. webOS 4's SDL 2.0.5 crashes in `SDL_OpenAudioDevice` when the device is opened again after
   `SDL_CloseAudioDevice` (the Home+ native crash reported in `librdx`, fixed in this fork's launcher build).
+- `service/service.js` — on webOS 4, Home Chooser sets the TV's default Home app to Home+ but Home+ skips
+  startup/wake while Home Chooser is installed, and webOS 4 has no Default Home App API. With **Open Home+
+  at Startup** on, a power-button wake or boot that lands on a blank screen, LG Home, Live TV or an HDMI
+  input now opens Home+. HDMI/CEC/network wakes and apps resumed in front are left alone.
 - `native/src/access.c`, `service/service.js` — remove the on-screen action hints (`OK opens…`,
   `Hold for options`, etc.) and the "On-screen tips" toggle; hints are forced off in both the launcher
   and the overlay QML state. Settings descriptions remain.

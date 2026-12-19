@@ -504,7 +504,12 @@ const systemHome = require('./default-home')({
 setTimeout(() => systemHome.recover().catch((e) => log('default Home recovery:', e.message)), 0);
 register('startup', async (msg) => {
   try { /* (with Home Chooser, the TV opens what it would, and Home Chooser what the owner chose) */
-    msg.respond(Object.assign({ returnValue: true }, homeChooser.installed() ? { launched: false } : await systemHome.startup()));
+    if (homeChooser.installed()) {
+      const launched = await defaultHomeIsHomePlus() && readConfig().startupEnabled === true
+        ? await openHomePlusWhenIdle('startup') : false;
+      return msg.respond({ returnValue: true, launched });
+    }
+    msg.respond(Object.assign({ returnValue: true }, await systemHome.startup()));
   } catch (e) { fail(msg, e.message); }
 });
 
@@ -1130,6 +1135,53 @@ function watchLife() {
 }
 watchLife();
 
+/* Fork addition for webOS 4: Home Chooser sets the TV's default Home app to Home+ but leaves startup and
+ * standby wake alone, and webOS 4 has no Default Home App API for Home+ to use. When Home+ is the TV's
+ * default Home app, Open Home+ at Startup is on, and the TV wakes by a power-button press (or finishes
+ * booting) into an idle/blank screen, LG Home, Live TV or an input, open Home+. HDMI/CEC and network
+ * wakes, and apps resumed in front, are left alone. */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function defaultHomeIsHomePlus() {
+  try {
+    const r = await luna('luna://com.webos.settingsservice/getSystemSettings', { category: 'general', keys: ['defaultApps'] });
+    return !!(r && r.returnValue !== false && r.settings && r.settings.defaultApps && r.settings.defaultApps.home === NATIVE_ID);
+  } catch (e) { return false; }
+}
+
+async function buttonPowerWake() {
+  try {
+    const r = await luna('luna://com.webos.service.tvpower/power/getPowerOnReason', {});
+    return !!(r && r.returnValue !== false && ['remoteKey', 'localKey', 'lastPowerOn'].includes(r.reason));
+  } catch (e) { return false; }
+}
+
+async function openHomePlusWhenIdle(why, maxMs = 12000) {
+  const until = Date.now() + maxMs;
+  let idleSince = 0, blankSince = 0;
+  while (Date.now() < until) {
+    if (uninstalling || readConfig().startupEnabled !== true) return false;
+    if (!tvOn) { idleSince = blankSince = 0; await sleep(200); continue; }
+    const r = await luna(APPMGR + '/getForegroundAppInfo', {});
+    const id = (r && (r.appId || (r.foregroundAppInfo && r.foregroundAppInfo[0] && r.foregroundAppInfo[0].appId))) || '';
+    if (id === NATIVE_ID) return false;
+    if (id && !wakeIdle(id)) return false;
+    if (!id) {
+      idleSince = 0;
+      if (!blankSince) blankSince = Date.now();
+      if (Date.now() - blankSince < 1500) { await sleep(200); continue; }
+    } else {
+      blankSince = 0;
+      if (!idleSince) idleSince = Date.now();
+      if (Date.now() - idleSince < 1000) { await sleep(200); continue; }
+    }
+    const lr = await luna(APPMGR + '/launch', { id: NATIVE_ID });
+    log('startup: opened Home+ after', why, lr && lr.returnValue === false ? (lr.errorText || 'failed') : 'ok');
+    return !!(lr && lr.returnValue !== false);
+  }
+  return false;
+}
+
 function watchPower() {
   try {
     const sub = service.subscribe('luna://com.webos.service.tvpower/power/getPowerState', { subscribe: true });
@@ -1153,7 +1205,14 @@ function watchPower() {
       log('power wake', previous, '-> Active');
       const fromHome = homeBeforeStandby, cfg = readConfig();
       homeBeforeStandby = false;
-      if (homeMode(cfg) === 'chooser') return; /* (Home Chooser's: what the TV wakes into is its to say) */
+      if (homeMode(cfg) === 'chooser') { /* (Home Chooser's: what the TV wakes into is its to say) */
+        if (cfg.startupEnabled === true) {
+          Promise.all([defaultHomeIsHomePlus(), buttonPowerWake()]).then((results) => {
+            if (results[0] && results[1] && !uninstalling) return openHomePlusWhenIdle('power on');
+          }).catch((e) => log('startup:', e.message));
+        }
+        return;
+      }
       // Some TVs wake straight into LG Home without resolving the default Home app.
       if (!fromHome && !(cfg.defaultHomeEnabled === true && cfg.startupEnabled === true)) return;
       wakeFromHome = fromHome;
