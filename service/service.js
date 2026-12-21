@@ -505,8 +505,12 @@ setTimeout(() => systemHome.recover().catch((e) => log('default Home recovery:',
 register('startup', async (msg) => {
   try { /* (with Home Chooser, the TV opens what it would, and Home Chooser what the owner chose) */
     if (homeChooser.installed()) {
-      const launched = await defaultHomeIsHomePlus() && readConfig().startupEnabled === true
-        ? await openHomePlusWhenIdle('startup') : false;
+      let launched = false;
+      if (await defaultHomeIsHomePlus() && readConfig().startupEnabled === true) {
+        const why = await powerOnReason();
+        if (EXTERNAL_POWER_REASONS.includes(why)) log('startup: left external wake to its input', why);
+        else { log('startup: power on reason', why || '(none)'); launched = await openHomePlusWhenIdle('startup'); }
+      }
       return msg.respond({ returnValue: true, launched });
     }
     msg.respond(Object.assign({ returnValue: true }, await systemHome.startup()));
@@ -1149,11 +1153,17 @@ async function defaultHomeIsHomePlus() {
   } catch (e) { return false; }
 }
 
-async function buttonPowerWake() {
+const EXTERNAL_POWER_REASONS = ['hdmiCec', 'simplink', 'cec', 'wakeOnWiFi', 'wakeOnWifi', 'wakeOnLan', 'wol', 'network', 'networkWake', 'externalInput'];
+
+async function powerOnReason() {
   try {
     const r = await luna('luna://com.webos.service.tvpower/power/getPowerOnReason', {});
-    return !!(r && r.returnValue !== false && ['remoteKey', 'localKey', 'lastPowerOn'].includes(r.reason));
-  } catch (e) { return false; }
+    return !!(r && r.returnValue !== false) && r.reason ? String(r.reason) : '';
+  } catch (e) { return ''; }
+}
+
+async function buttonPowerWake() {
+  return ['remoteKey', 'localKey', 'lastPowerOn'].includes(await powerOnReason());
 }
 
 async function openHomePlusWhenIdle(why, maxMs = 12000) {
@@ -1207,8 +1217,9 @@ function watchPower() {
       homeBeforeStandby = false;
       if (homeMode(cfg) === 'chooser') { /* (Home Chooser's: what the TV wakes into is its to say) */
         if (cfg.startupEnabled === true) {
-          Promise.all([defaultHomeIsHomePlus(), buttonPowerWake()]).then((results) => {
-            if (results[0] && results[1] && !uninstalling) return openHomePlusWhenIdle('power on');
+          Promise.all([defaultHomeIsHomePlus(), powerOnReason()]).then((results) => {
+            if (results[0] && !uninstalling && ['remoteKey', 'localKey', 'lastPowerOn'].includes(results[1])) return openHomePlusWhenIdle('power on');
+            if (results[0] && results[1] && !uninstalling) log('power wake: left external wake to its input', results[1]);
           }).catch((e) => log('startup:', e.message));
         }
         return;
