@@ -97,6 +97,28 @@ the patched service with upstream's and it would stop starting on webOS 4. Disab
 Home+ auto-update/release notices, or reinstall the patched IPK after an update. A copy of the
 built IPK was kept on the C9 at `/var/lib/webosbrew/homeplus-0.30.0-c9-patched.ipk`.
 
+### LG Input Hook 1.5.1 breaks `tvservice` on webOS 4.10 (HDMI/audio blackouts)
+
+**Do not inject LG Input Hook into `tvservice` on webOS 4.x.** Input Hook 1.5.1's `libinputhookpp.so`
+payload attaches to `tvservice` (`/mnt/lg/lgapp/RELEASE`) with `ezinject` but never starts:
+`/tmp/lginput-hook-tvservice.log` stays 0 bytes (while `lginput2` logs normally). The damaged
+`tvservice` leaves video/audio/HDMI input paths broken — HDMI inputs show black, Live TV/playback
+loses picture or audio, and standby wake can stay black — even though Home+ and LG menus still
+render. This matches upstream lginputhook issues #39 (C9, webOS 4.10.2), #41 and #50; Input Hook
+1.4.0 works because it uses the older libphp payload.
+
+The C9's `/media/developer/apps/usr/palm/services/org.webosbrew.inputhook.service/service.js` was
+patched to drop `tvservice` from `targetNames`:
+
+```js
+var targetNames = ['RELEASE', 'lginput2', 'micomservice', 'testapp'];
+```
+
+Settings and Input key remaps still work because the Magic Remote buttons arrive through
+`lginput2`; the Home key is handled by Home Chooser. A reboot is required afterwards so `tvservice`
+boots clean. If Input Hook is ever updated/reinstalled from Homebrew Channel, re-apply this patch and
+reboot, or pin/downgrade to 1.4.0 if its keybind format is compatible.
+
 ## Rebasing
 
 This branch is based on `v0.30.0`. When upstream releases a new version, rebase `webos4` onto the
